@@ -19,7 +19,7 @@ func WSCreatePayload(r turn.NormalizedRequest) map[string]any {
 		payload["text"] = r.Text
 	}
 	if r.Reasoning != nil {
-		payload["reasoning"] = r.Reasoning
+		payload["reasoning"] = wireReasoning(r.Reasoning)
 	}
 	if r.ServiceTier != "" {
 		payload["service_tier"] = r.ServiceTier
@@ -40,6 +40,23 @@ func WSCreatePayload(r turn.NormalizedRequest) map[string]any {
 		payload["generate"] = *r.Generate
 	}
 	return payload
+}
+
+// Codex catalogs advertise two efforts that are client-side names the Responses
+// API does not know. Codex CLI sends "persistent" as "disabled". It turns "ultra"
+// into task delegation plus a native effort; without delegation, that is "max".
+func wireReasoning(reasoning *turn.Reasoning) *turn.Reasoning {
+	if reasoning == nil {
+		return nil
+	}
+	wire := *reasoning
+	switch wire.Effort {
+	case "persistent":
+		wire.Effort = "disabled"
+	case "ultra":
+		wire.Effort = "max"
+	}
+	return &wire
 }
 
 // Codex rejects `"input": null`; Codex CLI's generate=false warm-up sends `[]`.

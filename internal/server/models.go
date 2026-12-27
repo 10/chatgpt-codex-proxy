@@ -74,6 +74,11 @@ func codexClientModelsResponse(entries []models.Entry) map[string]any {
 				"description": effort.Description,
 			})
 		}
+		// Model caches written before modalities were stored have none.
+		modalities := entry.InputModalities
+		if len(modalities) == 0 {
+			modalities = []string{"text", "image"}
+		}
 		visibility := "list"
 		if entry.Hidden {
 			visibility = "hide"
@@ -85,7 +90,7 @@ func codexClientModelsResponse(entries []models.Entry) map[string]any {
 			"prefer_websockets":          true,
 			"support_verbosity":          true,
 			"default_verbosity":          "low",
-			"input_modalities":           []string{"text", "image"},
+			"input_modalities":           modalities,
 			"context_window":             entry.ContextWindow,
 			"max_context_window":         entry.MaxContextWindow,
 			"default_reasoning_level":    entry.DefaultReasoningEffort,

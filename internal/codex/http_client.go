@@ -189,6 +189,7 @@ func StreamRequestPayload(req turn.Request) turn.Request {
 	bodyReq.Store = false
 	bodyReq.PreviousResponseID = ""
 	bodyReq.Input = inputList(bodyReq.Input)
+	bodyReq.Reasoning = wireReasoning(bodyReq.Reasoning)
 	return bodyReq
 }
 

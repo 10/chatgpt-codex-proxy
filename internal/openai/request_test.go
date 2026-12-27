@@ -793,6 +793,57 @@ func TestUnsupportedContentPartRejected(t *testing.T) {
 	}
 }
 
+func TestAudioInputReachesCodexAsAudioURL(t *testing.T) {
+	t.Parallel()
+
+	const chatPart = `{"type":"input_audio","input_audio":{"data":"UklGRg==","format":"wav"}}`
+	for name, tc := range map[string]struct{ request, want string }{
+		"chat wav":        {`{"messages":[{"role":"user","content":[` + chatPart + `]}]}`, `{"type":"input_audio","audio_url":"data:audio/wav;base64,UklGRg=="}`},
+		"chat mp3":        {`{"messages":[{"role":"user","content":[{"type":"input_audio","input_audio":{"data":"SUQz","format":"mp3"}}]}]}`, `{"type":"input_audio","audio_url":"data:audio/mpeg;base64,SUQz"}`},
+		"responses":       {`{"input":[{"role":"user","content":[` + chatPart + `]}]}`, `{"type":"input_audio","audio_url":"data:audio/wav;base64,UklGRg=="}`},
+		"codex data url":  {`{"input":[{"type":"message","role":"user","content":[{"type":"input_audio","audio_url":"data:audio/ogg;base64,T2dn"}]}]}`, `{"type":"input_audio","audio_url":"data:audio/ogg;base64,T2dn"}`},
+		"codex file":      {`{"input":[{"role":"user","content":[{"type":"input_audio","file_id":"file_1"}]}]}`, `{"type":"input_audio","file_id":"file_1"}`},
+		"tool output":     {`{"input":[{"type":"function_call_output","call_id":"call_1","output":[` + chatPart + `]}]}`, `"output":[{"type":"input_audio","audio_url":"data:audio/wav;base64,UklGRg=="}]`},
+		"missing data":    {`{"messages":[{"role":"user","content":[{"type":"input_audio","input_audio":{"format":"wav"}}]}]}`, ""},
+		"missing payload": {`{"input":[{"role":"user","content":[{"type":"input_audio"}]}]}`, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var normalized turn.NormalizedRequest
+			var err error
+			if strings.Contains(tc.request, `"messages"`) {
+				var request ChatCompletionsRequest
+				if err := json.Unmarshal([]byte(tc.request), &request); err != nil {
+					t.Fatal(err)
+				}
+				normalized, err = ChatCompletions(request, nil)
+			} else {
+				var request ResponsesRequest
+				if err := json.Unmarshal([]byte(tc.request), &request); err != nil {
+					t.Fatal(err)
+				}
+				normalized, err = Responses(request, nil)
+			}
+			if tc.want == "" {
+				if err == nil {
+					t.Fatal("accepted an input_audio part without audio")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			wire, err := json.Marshal(normalized.Input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(wire), tc.want) {
+				t.Fatalf("upstream input = %s, want %s", wire, tc.want)
+			}
+		})
+	}
+}
+
 func marshalTextConfig(t *testing.T, text *turn.TextConfig) map[string]any {
 	t.Helper()
 	if text == nil {

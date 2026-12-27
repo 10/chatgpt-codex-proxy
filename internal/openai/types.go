@@ -103,15 +103,22 @@ func (m *MessageContent) UnmarshalJSON(data []byte) error {
 }
 
 type ContentPart struct {
-	Type     string         `json:"type"`
-	Text     string         `json:"text,omitempty"`
-	ImageURL *ImageURLValue `json:"image_url,omitempty"`
-	File     *FileValue     `json:"file,omitempty"`
-	Detail   string         `json:"detail,omitempty"`
-	FileURL  string         `json:"file_url,omitempty"`
-	FileData string         `json:"file_data,omitempty"`
-	FileID   string         `json:"file_id,omitempty"`
-	Filename string         `json:"filename,omitempty"`
+	Type       string           `json:"type"`
+	Text       string           `json:"text,omitempty"`
+	ImageURL   *ImageURLValue   `json:"image_url,omitempty"`
+	InputAudio *InputAudioValue `json:"input_audio,omitempty"`
+	AudioURL   string           `json:"audio_url,omitempty"`
+	File       *FileValue       `json:"file,omitempty"`
+	Detail     string           `json:"detail,omitempty"`
+	FileURL    string           `json:"file_url,omitempty"`
+	FileData   string           `json:"file_data,omitempty"`
+	FileID     string           `json:"file_id,omitempty"`
+	Filename   string           `json:"filename,omitempty"`
+}
+
+type InputAudioValue struct {
+	Data   string `json:"data"`
+	Format string `json:"format"`
 }
 
 type ImageURLValue struct {
@@ -306,7 +313,7 @@ func parseResponsesOutputContent(raw json.RawMessage) (MessageContent, bool) {
 }
 
 func isResponseOutputContentPart(part ContentPart) bool {
-	return part.Type == "input_text" || part.Type == "output_text" || part.Type == "input_image" || part.Type == "input_file"
+	return part.Type == "input_text" || part.Type == "output_text" || part.Type == "input_image" || part.Type == "input_audio" || part.Type == "input_file"
 }
 
 type ReasoningPart = turn.ReasoningPart

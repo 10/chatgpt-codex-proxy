@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 
@@ -22,7 +23,7 @@ func TestGetCodexModelsNormalizesBackendMetadata(t *testing.T) {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprint(w, `{"models":[
-			{"slug":"gpt-6-astra","display_name":"Astra","priority":2,"visibility":"list","context_window":300000,"max_context_window":900000,"default_reasoning_level":"high","supported_reasoning_levels":[{"effort":"high"},{"effort":"max"}]},
+			{"slug":"gpt-6-astra","display_name":"Astra","priority":2,"visibility":"list","context_window":300000,"max_context_window":900000,"input_modalities":["text","audio"],"default_reasoning_level":"high","supported_reasoning_levels":[{"effort":"high"},{"effort":"max"}]},
 			{"id":"other-model","priority":1,"visibility":"hide","supported_reasoning_efforts":[{"reasoningEffort":"low"},{"reasoning_effort":"low"},{"effort":"high"}]}
 		]}`)
 	}))
@@ -45,6 +46,9 @@ func TestGetCodexModelsNormalizesBackendMetadata(t *testing.T) {
 	}
 	if astra.ID != "gpt-6-astra" || astra.DisplayName != "Astra" || astra.ContextWindow != 300000 || astra.MaxContextWindow != 900000 || astra.DefaultReasoningEffort != "high" || len(astra.SupportedReasoningEfforts) != 2 || astra.SupportedReasoningEfforts[1].ReasoningEffort != "max" {
 		t.Fatalf("lost Astra metadata: %#v", astra)
+	}
+	if !slices.Equal(astra.InputModalities, []string{"text", "audio"}) {
+		t.Fatalf("lost Astra input modalities: %v", astra.InputModalities)
 	}
 	if other.ID != "other-model" || other.DisplayName != "other-model" || other.DefaultReasoningEffort != "low" || len(other.SupportedReasoningEfforts) != 2 || other.SupportedReasoningEfforts[1].ReasoningEffort != "high" {
 		t.Fatalf("incorrect normalized reasoning efforts: %#v", other)

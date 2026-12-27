@@ -17,10 +17,10 @@ func TestHandleModelsReturnsCodexClientMetadata(t *testing.T) {
 	t.Parallel()
 
 	gin.SetMode(gin.TestMode)
-	app := &App{cfg: config.Config{ProxyAPIKey: "test-key", DefaultModel: "gpt-6.2-sol"}, engine: gin.New()}
+	app := &App{cfg: config.Config{ProxyAPIKey: "test-key", DefaultModel: "gpt-6.3-astra"}, engine: gin.New()}
 	app.routes()
 	recorder := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/v1/models?client_version=0.166.0", nil)
+	req := httptest.NewRequest(http.MethodGet, "/v1/models?client_version=0.180.0", nil)
 	req.Header.Set("Authorization", "Bearer test-key")
 	app.Handler().ServeHTTP(recorder, req)
 	if recorder.Code != http.StatusOK {
@@ -43,21 +43,35 @@ func TestHandleModelsReturnsCodexClientMetadata(t *testing.T) {
 	if _, hasOpenAIList := model["object"]; hasOpenAIList {
 		t.Fatalf("Codex client model metadata unexpectedly uses OpenAI list shape: %#v", model)
 	}
-	for slug, contextWindow := range map[string]float64{"gpt-6.2-sol": 500000, "gpt-6.2-astra": 272000, "gpt-6.1-terra": 500000} {
-		index := slices.IndexFunc(body.Models, func(model map[string]any) bool { return model["slug"] == slug })
+	ultraEfforts := []string{"low", "medium", "high", "xhigh", "max", "ultra"}
+	for _, want := range []struct {
+		slug, visibility, defaultEffort string
+		contextWindow                   float64
+		efforts                         []string
+		modalities                      []any
+	}{
+		{"gpt-6.3-astra", "list", "medium", 272000, append(slices.Clone(ultraEfforts), "persistent"), []any{"text", "image", "audio"}},
+		{"gpt-6.2-sol", "list", "low", 500000, ultraEfforts, []any{"text", "image"}},
+		{"gpt-6.1-sol", "list", "low", 500000, ultraEfforts, []any{"text", "image"}},
+		{"gpt-5.6-terra", "hide", "medium", 272000, ultraEfforts, []any{"text", "image"}},
+	} {
+		index := slices.IndexFunc(body.Models, func(model map[string]any) bool { return model["slug"] == want.slug })
 		if index < 0 {
-			t.Fatalf("Codex model catalog is missing %s", slug)
+			t.Fatalf("Codex model catalog is missing %s", want.slug)
 		}
 		model := body.Models[index]
-		if model["context_window"] != contextWindow || model["max_context_window"] != float64(872000) || model["default_reasoning_level"] != "low" {
-			t.Fatalf("%s metadata = %#v", slug, model)
+		if model["context_window"] != want.contextWindow || model["max_context_window"] != float64(872000) || model["default_reasoning_level"] != want.defaultEffort || model["visibility"] != want.visibility {
+			t.Fatalf("%s metadata = %#v", want.slug, model)
+		}
+		if modalities, _ := model["input_modalities"].([]any); !slices.Equal(modalities, want.modalities) {
+			t.Fatalf("%s input modalities = %v, want %v", want.slug, modalities, want.modalities)
 		}
 		var efforts []string
 		for _, level := range model["supported_reasoning_levels"].([]any) {
 			efforts = append(efforts, level.(map[string]any)["effort"].(string))
 		}
-		if !slices.Equal(efforts, []string{"low", "medium", "high", "xhigh", "max", "ultra"}) {
-			t.Fatalf("%s reasoning levels = %v", slug, efforts)
+		if !slices.Equal(efforts, want.efforts) {
+			t.Fatalf("%s reasoning levels = %v, want %v", want.slug, efforts, want.efforts)
 		}
 	}
 }
@@ -116,6 +130,9 @@ func TestHandleModelsFollowsUpstreamOrderAndVisibility(t *testing.T) {
 	slugs := make([]any, 0, 3)
 	for _, model := range codexList.Models[:3] {
 		slugs = append(slugs, model["slug"], model["visibility"])
+	}
+	if modalities, _ := codexList.Models[0]["input_modalities"].([]any); !slices.Equal(modalities, []any{"text", "image"}) {
+		t.Fatalf("input modalities for an entry without any = %v, want text and image", modalities)
 	}
 	if want := []any{"gpt-6.1-sol", "list", "gpt-6-astra", "list", "codex-auto-review", "hide"}; !slices.Equal(slugs, want) {
 		t.Fatalf("Codex client models = %v, want %v", slugs, want)

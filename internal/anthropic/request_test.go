@@ -17,7 +17,7 @@ func TestAstraThinkingUsesCodexCatalog(t *testing.T) {
 	for _, effort := range []string{"", "ultra", "none"} {
 		t.Run(effort, func(t *testing.T) {
 			payload, err := json.Marshal(map[string]any{
-				"model": "gpt-6-astra", "max_tokens": 64,
+				"model": "gpt-6.3-astra", "max_tokens": 64,
 				"messages":      []map[string]string{{"role": "user", "content": "hello"}},
 				"thinking":      map[string]string{"type": "adaptive"},
 				"output_config": map[string]string{"effort": effort},
@@ -41,9 +41,9 @@ func TestAstraThinkingUsesCodexCatalog(t *testing.T) {
 			}
 			want := effort
 			if want == "" {
-				want = "low"
+				want = "medium"
 			}
-			if normalized.Model != "gpt-6-astra" || normalized.Reasoning == nil || normalized.Reasoning.Effort != want {
+			if normalized.Model != "gpt-6.3-astra" || normalized.Reasoning == nil || normalized.Reasoning.Effort != want {
 				t.Fatalf("Astra model/effort = %q / %#v", normalized.Model, normalized.Reasoning)
 			}
 		})

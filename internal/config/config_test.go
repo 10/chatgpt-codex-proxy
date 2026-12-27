@@ -23,7 +23,7 @@ func TestLoadDefaultsToGPT62Sol(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
-	if cfg.DefaultModel != "gpt-6.2-sol" {
-		t.Fatalf("DefaultModel = %q, want gpt-6.2-sol", cfg.DefaultModel)
+	if cfg.DefaultModel != "gpt-6.3-astra" {
+		t.Fatalf("DefaultModel = %q, want gpt-6.3-astra", cfg.DefaultModel)
 	}
 }
