@@ -20,8 +20,12 @@ import (
 )
 
 func TestResponseTransportsPreserveRequestAndEventSemantics(t *testing.T) {
-	for _, transport := range []string{"http", "websocket"} {
-		t.Run(transport, func(t *testing.T) {
+	for _, tc := range []struct{ transport, effort, wireEffort string }{
+		{"http", "persistent", "disabled"}, {"http", "ultra", "max"},
+		{"websocket", "persistent", "disabled"}, {"websocket", "ultra", "max"},
+	} {
+		transport := tc.transport
+		t.Run(transport+"/"+tc.effort, func(t *testing.T) {
 			t.Parallel()
 			const eventJSON = `{"type":"error","sequence_number":9007199254740993,"error":{"code":"rate_limit_exceeded","message":"busy","retry_after":"12.9"}}`
 			upstream := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -81,6 +85,9 @@ func TestResponseTransportsPreserveRequestAndEventSemantics(t *testing.T) {
 				if body["model"] != "test-model" || body["instructions"] != "test instructions" {
 					t.Errorf("request content lost: %#v", body)
 				}
+				if reasoning, _ := body["reasoning"].(map[string]any); reasoning["effort"] != tc.wireEffort || reasoning["summary"] != "auto" {
+					t.Errorf("reasoning = %#v, want effort %s", body["reasoning"], tc.wireEffort)
+				}
 			}))
 			if transport == "http" {
 				upstream.EnableHTTP2 = true
@@ -99,7 +106,7 @@ func TestResponseTransportsPreserveRequestAndEventSemantics(t *testing.T) {
 			generate := false
 			request := turn.NormalizedRequest{Request: turn.Request{
 				Model: "test-model", Instructions: "test instructions", Input: []turn.InputItem{{Role: "user", Content: []turn.ContentPart{{Type: "input_text", Text: "hello"}}}},
-				Store: true, PreviousResponseID: "resp_previous",
+				Store: true, PreviousResponseID: "resp_previous", Reasoning: &turn.Reasoning{Effort: tc.effort, Summary: "auto"},
 			}, Generate: &generate}
 			account := accounts.Record{ID: "local-account", AccountID: "upstream-account", Token: accounts.OAuthToken{AccessToken: "access-token"}, Cookies: map[string]string{"session": "cookie"}}
 			var stream interface {

@@ -152,26 +152,23 @@ Image options are passed through, not simulated locally. Live direct-endpoint te
 
 Model normalization does not rewrite user-supplied model IDs.
 
-The bootstrap catalog includes `gpt-6.2-sol`, `gpt-6.2-astra`, `gpt-6.1-sol`, `gpt-6.1-terra`,
-`gpt-6-astra`, `gpt-6-sol`, `gpt-6-luna`, `gpt-5.6-sol`, `gpt-5.6-terra`, and `gpt-5.6-luna`.
-GPT-6.2 Sol, GPT-6.2 Astra, GPT-6.1 Sol, GPT-6 Astra, GPT-6.1 Terra, and GPT-5.6 Sol advertise a
-`low` default reasoning level; the proxy's default model is GPT-6.2 Sol. GPT-6.2 Sol,
-GPT-6.2 Astra, GPT-6.1 Sol, and GPT-6.1 Terra accept the Codex effort levels `low`,
-`medium`, `high`, `xhigh`, `max`, and `ultra`.
+The bootstrap catalog includes `gpt-6.3-astra`, `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`,
+`gpt-6.1-sol`, `gpt-6-astra`, `gpt-6-sol`, `gpt-6-luna`, and `gpt-5.6-luna`. `gpt-5.6-sol` and
+`gpt-5.6-terra`, which Codex retired on 2026-12-23, stay routable but hidden, as they are upstream.
+The proxy's default model is GPT-6.3 Astra. GPT-6.2 Sol, GPT-6.2 Astra, GPT-6.1 Terra, GPT-6.1 Sol,
+and GPT-5.6 Sol advertise a `low` default reasoning level; the others advertise `medium`. The Astra,
+Sol, and Terra models accept the Codex effort levels `low`, `medium`, `high`, `xhigh`, `max`, and
+`ultra`; GPT-6.3 Astra also accepts `persistent`. The Luna models stop at `max`.
 
 Model discovery records access per account, including accounts on the same plan.
-Model limits and reasoning metadata from upstream are cached and returned to Codex
-clients requesting `/v1/models?client_version=...`. The bundled GPT-6.1 Sol
-context limits are 272,000 by default and 872,000 maximum; these are Codex client limits,
-not the public API's advertised context size. GPT-6.1 Terra's bundled limits are
-500,000 by default and 872,000 maximum. These fallback values follow the
-[Codex CLI 0.166.0 catalog](https://github.com/openai/codex/blob/rust-v0.166.0/codex-rs/models-manager/models.json);
-fetched account metadata takes precedence, including newer context limits. No bundled
-Codex catalog lists GPT-6.2 yet, so its fallback limits follow the live Codex catalog:
-500,000 by default and 872,000 maximum for GPT-6.2 Sol, and 272,000 and 872,000 for
-GPT-6.2 Astra. Model lists follow upstream priority. Models upstream marks
-`visibility: hide` stay routable but are left out of `/v1/models` and reported as
-hidden to Codex clients.
+Model limits, reasoning metadata, and input modalities from upstream are cached and
+returned to Codex clients requesting `/v1/models?client_version=...`. The bundled context
+limits are 500,000 by default for GPT-6.2 Sol, GPT-6.1 Sol, and GPT-6.1 Terra, 272,000 by
+default for the others, and 872,000 maximum for all; these are Codex client limits, not the
+public API's advertised context size. These fallback values follow the live Codex catalog of
+2026-12-26, and fetched account metadata takes precedence. Model lists follow upstream
+priority. Models upstream marks `visibility: hide` stay routable but are left out of
+`/v1/models` and reported as hidden to Codex clients.
 
 - If a model is explicitly supplied, it must exist in the current model catalog.
 - If no model is supplied, normalization leaves it empty.
@@ -181,6 +178,8 @@ Reasoning effort on Chat Completions is converted to:
 
 - `reasoning.effort = <value>`
 - `reasoning.summary = "auto"`
+
+`persistent` and `ultra` are Codex client-side names that the upstream API does not know. The proxy sends `persistent` as `disabled`, as Codex CLI does, and `ultra` as `max`. Codex CLI pairs `ultra` with automatic task delegation, which the proxy does not do.
 
 Reasoning on Responses uses the request's explicit reasoning object, including Codex CLI's `context` (`current_turn` or `all_turns`). If `effort` is set and `summary` is empty, `summary` is forced to `"auto"`.
 
@@ -209,6 +208,7 @@ OpenAI content parts are normalized into Codex content parts as follows:
 - `output_text` -> `output_text`
 - `reasoning_text` -> `reasoning_text`
 - `image_url`, `input_image` -> `input_image`
+- `input_audio` -> `input_audio`
 - `file`, `input_file` -> `input_file`
 
 `input_file` must include at least one of:
@@ -217,7 +217,9 @@ OpenAI content parts are normalized into Codex content parts as follows:
 - `file_url`
 - `file_id`
 
-Chat-style `file` parts may put those fields under a nested `file` object. `input_audio` parts are rejected locally; audio MIME types supplied as files reach Codex, which rejects them.
+Chat-style `file` parts may put those fields under a nested `file` object. Audio MIME types supplied as files reach Codex, which rejects them; send audio as `input_audio`.
+
+`input_audio` must include `input_audio.data` (base64) with `input_audio.format`, as in the public API, or Codex's own `audio_url` or `file_id`. Codex takes audio as a data URL, so `data` and `format` become `audio_url: "data:audio/<type>;base64,..."`. The model must list `audio` in its input modalities; GPT-6.3 Astra does.
 
 Unsupported content parts return `400` with an `unsupported_content_part` error message.
 

@@ -81,3 +81,17 @@ func TestDeriveChangesForDifferentEstablishedConversationHistory(t *testing.T) {
 		t.Fatal("Derive() stayed the same for different established assistant history")
 	}
 }
+
+func TestDeriveChangesForDifferentAudio(t *testing.T) {
+	t.Parallel()
+
+	request := func(audioURL string) turn.Request {
+		return turn.Request{Model: "gpt-6.3-astra", Input: []turn.InputItem{{
+			Role:    "user",
+			Content: []turn.ContentPart{{Type: "input_text", Text: "Transcribe this"}, {Type: "input_audio", AudioURL: audioURL}},
+		}}}
+	}
+	if Derive(request("data:audio/wav;base64,AA==")) == Derive(request("data:audio/wav;base64,AQ==")) {
+		t.Fatal("Derive() treated two recordings as the same conversation")
+	}
+}

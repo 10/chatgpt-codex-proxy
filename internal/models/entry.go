@@ -14,6 +14,7 @@ type Entry struct {
 	IsDefault                 bool              `json:"is_default,omitempty"`
 	DefaultReasoningEffort    string            `json:"default_reasoning_effort,omitempty"`
 	SupportedReasoningEfforts []ReasoningEffort `json:"supported_reasoning_efforts,omitempty"`
+	InputModalities           []string          `json:"input_modalities,omitempty"`
 	Priority                  int               `json:"priority,omitempty"`
 	Hidden                    bool              `json:"hidden,omitempty"`
 }

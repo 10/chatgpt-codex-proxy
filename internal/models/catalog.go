@@ -291,5 +291,6 @@ func cloneEntries(entries []Entry) []Entry {
 func cloneEntry(entry Entry) Entry {
 	cloned := entry
 	cloned.SupportedReasoningEfforts = slices.Clone(entry.SupportedReasoningEfforts)
+	cloned.InputModalities = slices.Clone(entry.InputModalities)
 	return cloned
 }

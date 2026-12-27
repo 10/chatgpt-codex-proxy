@@ -7,7 +7,6 @@ import (
 	"maps"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 
 	"chatgpt-codex-proxy/internal/clientidentity"
@@ -15,15 +14,15 @@ import (
 )
 
 const (
-	desktopOriginator  = "Codex Desktop"
-	openAIBeta         = "responses_websockets=2026-02-06"
-	codexResidency     = "us"
-	chromiumMajor      = 155
+	desktopOriginator = "Codex Desktop"
+	openAIBeta        = "responses_websockets=2026-02-06"
+	codexResidency    = "us"
+	chromiumMajor     = 159
+	// httpcloak has no chrome-159 preset; Chrome 159 sends the same ClientHello as 158.
+	chromiumPreset     = "chrome-158"
 	clientHintPlatform = "Windows"
 	acceptLanguage     = "en-US,en;q=0.9"
 )
-
-var chromiumPreset = "chrome-" + strconv.Itoa(chromiumMajor)
 
 type headerOptions struct {
 	AccountID      string

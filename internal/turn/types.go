@@ -7,6 +7,7 @@ type ContentPart struct {
 	Text     string `json:"text,omitempty"`
 	ImageURL string `json:"image_url,omitempty"`
 	Detail   string `json:"detail,omitempty"`
+	AudioURL string `json:"audio_url,omitempty"`
 	FileURL  string `json:"file_url,omitempty"`
 	FileData string `json:"file_data,omitempty"`
 	FileID   string `json:"file_id,omitempty"`

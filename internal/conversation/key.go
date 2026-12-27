@@ -103,6 +103,8 @@ func serializeContent(parts []turn.ContentPart, stripSystemReminder bool) string
 			value = part.Text
 		case "input_image":
 			value = fmt.Sprintf("image:%s:%s", strings.TrimSpace(part.ImageURL), strings.TrimSpace(part.Detail))
+		case "input_audio":
+			value = fmt.Sprintf("audio:%s:%s", strings.TrimSpace(part.AudioURL), strings.TrimSpace(part.FileID))
 		case "input_file":
 			value = fmt.Sprintf(
 				"file:%s:%s:%s:%s:%s",

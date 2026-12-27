@@ -491,6 +491,12 @@ func normalizeContentPartsChecked(parts MessageContent) ([]turn.ContentPart, err
 				FileID:   strings.TrimSpace(part.ImageURL.FileID),
 				Detail:   jsonutil.FirstNonEmpty(strings.TrimSpace(part.Detail), strings.TrimSpace(part.ImageURL.Detail)),
 			})
+		case contentPartAudio:
+			audio, err := normalizeAudioPart(part)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, audio)
 		case contentPartFile:
 			fileURL := strings.TrimSpace(part.FileURL)
 			fileData := strings.TrimSpace(part.FileData)
@@ -518,6 +524,35 @@ func normalizeContentPartsChecked(parts MessageContent) ([]turn.ContentPart, err
 	return out, nil
 }
 
+// Codex takes audio as a data URL or an uploaded file. The public API nests
+// base64 data and a format under `input_audio`.
+func normalizeAudioPart(part ContentPart) (turn.ContentPart, error) {
+	out := turn.ContentPart{
+		Type:     "input_audio",
+		AudioURL: strings.TrimSpace(part.AudioURL),
+		FileID:   strings.TrimSpace(part.FileID),
+	}
+	if out.AudioURL != "" || out.FileID != "" {
+		return out, nil
+	}
+	if part.InputAudio == nil {
+		return out, fmt.Errorf("input_audio requires input_audio.data and input_audio.format, audio_url, or file_id")
+	}
+	data := strings.TrimSpace(part.InputAudio.Data)
+	subtype := strings.ToLower(strings.TrimSpace(part.InputAudio.Format))
+	if data == "" || subtype == "" {
+		return out, fmt.Errorf("input_audio.data and input_audio.format are required")
+	}
+	switch subtype {
+	case "mp3":
+		subtype = "mpeg"
+	case "m4a":
+		subtype = "mp4"
+	}
+	out.AudioURL = "data:audio/" + subtype + ";base64," + data
+	return out, nil
+}
+
 func flattenContent(content MessageContent) (string, error) {
 	var parts []string
 	for _, part := range content {
@@ -537,6 +572,7 @@ type contentPartKind uint8
 const (
 	contentPartText contentPartKind = iota
 	contentPartImage
+	contentPartAudio
 	contentPartFile
 )
 
@@ -550,6 +586,8 @@ func classifyContentPartType(partType string) (string, contentPartKind, bool) {
 		return "reasoning_text", contentPartText, true
 	case "image_url", "input_image":
 		return "input_image", contentPartImage, true
+	case "input_audio":
+		return "input_audio", contentPartAudio, true
 	case "file", "input_file":
 		return "input_file", contentPartFile, true
 	default:
